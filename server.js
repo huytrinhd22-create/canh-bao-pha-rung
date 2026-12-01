@@ -1,5 +1,4 @@
 const express = require("express");
-const path = require("path");
 
 const app = express();
 const PORT = process.env.PORT || 10000;
@@ -23,7 +22,8 @@ let latestTelemetry = {
   temp: 0.0,
   hum: 0.0,
   seq: 0,
-  updated_at: null
+  updated_at: null,
+  updated_at_vi: null
 };
 
 let historyLogs = [];
@@ -34,6 +34,8 @@ function toFiniteNumber(val, fallback = 0) {
 }
 
 app.post("/api/update", (req, res) => {
+  console.log("[POST /api/update] Received:", JSON.stringify(req.body));
+
   const body = req.body || {};
   const nowIso = new Date().toISOString();
   const nowVi = new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
@@ -75,10 +77,12 @@ app.post("/api/update", (req, res) => {
     }
   }
 
+  console.log("[POST /api/update] Stored seq:", latestTelemetry.seq, "history length:", historyLogs.length);
   res.status(200).json({ ok: true, seq: latestTelemetry.seq });
 });
 
 app.get("/api/status", (req, res) => {
+  console.log("[GET /api/status] seq:", latestTelemetry.seq, "history length:", historyLogs.length);
   res.json({
     latest: latestTelemetry,
     history: historyLogs
