@@ -39,7 +39,7 @@ function isChainsawAlertPacket(body, chainsawAvg) {
   if (Boolean(body.alert)) return true;
   if (chainsawAvg >= ALERT_THRESHOLD) return true;
   const st = String(body.status || "").toLowerCase();
-  return st.includes("cảnh báo") || st.includes("alert") || st.includes("máy cưa");
+  return st.includes("cảnh báo") || st.includes("canh bao") || st.includes("alert") || st.includes("máy cưa") || st.includes("may cua");
 }
 
 app.post("/api/update", (req, res) => {
@@ -52,7 +52,7 @@ app.post("/api/update", (req, res) => {
   const isAlert = isChainsawAlertPacket(body, chainsawAvg);
   const nextSeq = Math.max(0, Math.floor(toFiniteNumber(body.seq, latestTelemetry.seq + 1)));
 
-  // Luôn cập nhật trạng thái thiết bị, DHT11 và GPS để không bị ngắt khi chờ tín hiệu máy cưa
+  // Luôn cập nhật DHT11 và GPS mới nhất để không bị ngắt khi chờ cảnh báo
   latestTelemetry = {
     device: typeof body.device === "string" && body.device.trim() ? body.device.trim() : "esp32s3-a7680c",
     status: isAlert
@@ -101,15 +101,6 @@ app.post("/api/update", (req, res) => {
     storedInHistory = true;
   }
 
-  console.log(
-    "[POST /api/update] seq:",
-    latestTelemetry.seq,
-    "isAlert:",
-    isAlert,
-    "storedInHistory:",
-    storedInHistory
-  );
-
   res.status(200).json({
     ok: true,
     alert: isAlert,
@@ -143,7 +134,7 @@ app.get("/", (req, res) => {
     "<head>" +
     "<meta charset='UTF-8' />" +
     "<meta name='viewport' content='width=device-width, initial-scale=1.0' />" +
-    "<title>Giám Sát Chống Phá Rừng (Edge AI + 4G)</title>" +
+    "<title>Giám Sát Chống Phá Rừng (Edge AI + 4G + GPS)</title>" +
     "<style>" +
     ":root{--bg:#0b111e;--card:#121b2e;--card2:#172238;--border:#243352;--text:#e6edf7;--muted:#8fa1bf;--ok:#10b981;--warn:#ef4444;--accent:#38bdf8}" +
     "*{box-sizing:border-box;margin:0;padding:0}" +
@@ -170,6 +161,11 @@ app.get("/", (req, res) => {
     ".bar{height:8px;background:var(--card2);border-radius:999px;overflow:hidden;margin:8px 0}" +
     ".fill{height:100%;width:0;background:var(--accent);transition:width .25s}" +
     ".btn{display:inline-flex;align-items:center;gap:6px;background:var(--card2);color:var(--text);border:1px solid var(--border);padding:7px 12px;border-radius:8px;font-size:12px;cursor:pointer;text-decoration:none;margin-top:8px}" +
+    ".btn:hover{border-color:var(--accent);color:var(--accent)}" +
+    ".map-box{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:18px}" +
+    ".map-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap}" +
+    ".map-frame{width:100%;height:300px;border:0;border-radius:8px;background:#0f172a;display:none}" +
+    ".map-empty{height:120px;display:flex;align-items:center;justify-content:center;background:var(--card2);border-radius:8px;color:var(--muted);font-size:13px;text-align:center;padding:12px}" +
     ".h-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}" +
     ".tbl-wrap{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow-x:auto}" +
     "table{width:100%;border-collapse:collapse;font-size:13px}" +
@@ -191,13 +187,19 @@ app.get("/", (req, res) => {
     "<div class='grid'>" +
     "<div class='card'><div class='clbl'>Độ tin cậy máy cưa (TB trượt 5 mẫu)</div><div class='cval' id='aiVal'>0.0%</div><div class='bar'><div class='fill' id='aiBar'></div></div><div class='csub'>Ngưỡng kích hoạt cảnh báo: ≥ 70.0% (tối thiểu 3/5 mẫu)</div></div>" +
     "<div class='card'><div class='clbl'>Nhiệt độ & Độ ẩm (DHT11)</div><div class='cval' id='dhtVal'>-- °C / -- %</div><div class='csub' id='dhtSub'>Cập nhật liên tục theo từng gói tin 4G</div></div>" +
-    "<div class='card'><div class='clbl'>Định vị vệ tinh GPS (NEO-6M)</div><div class='cval' id='gpsVal' style='font-size:19px'>Chưa định vị (NOFIX)</div><div class='csub' id='gpsSub'>Số vệ tinh: 0</div><a class='btn' id='mapBtn' href='#' target='_blank' rel='noopener' style='display:none'>📍 Mở trên Google Maps</a></div>" +
+    "<div class='card'><div class='clbl'>Định vị vệ tinh GPS (NEO-6M)</div><div class='cval' id='gpsVal' style='font-size:19px'>Chưa định vị (NOFIX)</div><div class='csub' id='gpsSub'>Số vệ tinh: 0</div><a class='btn' id='mapBtn' href='#' target='_blank' rel='noopener' style='display:none'>📍 Mở Google Maps</a></div>" +
     "<div class='card'><div class='clbl'>Gói tin cảnh báo tiếp nhận</div><div class='cval' id='seqVal'>#0</div><div class='csub' id='seqSub'>Chỉ lưu cảnh báo máy cưa vào lịch sử</div></div>" +
     "</div>" +
+    "<div class='map-box'>" +
+    "<div class='map-hdr'><h3>📍 Bản đồ vị trí trạm giám sát (Google Maps)</h3><span class='csub' id='mapCoordTxt'>Chưa có tọa độ FIX</span></div>" +
+    "<div class='map-empty' id='mapEmpty'>Đang chờ tín hiệu GPS khóa vị trí (FIX) để hiển thị bản đồ trực tiếp...</div>" +
+    "<iframe class='map-frame' id='mapFrame' loading='lazy' referrerpolicy='no-referrer-when-downgrade'></iframe>" +
+    "</div>" +
     "<div class='h-hdr'><h3>Lịch sử cảnh báo máy cưa qua 4G</h3><button class='btn' id='clearBtn' type='button'>Xóa lịch sử</button></div>" +
-    "<div class='tbl-wrap'><table><thead><tr><th>#SEQ</th><th>THỜI GIAN</th><th>TRẠNG THÁI</th><th>AI TB</th><th>NHIỆT / ẨM</th><th>TỌA ĐỘ GPS</th></tr></thead><tbody id='tbody'><tr><td colspan='6' style='text-align:center;color:#8fa1bf'>Chưa có gói tin cảnh báo máy cưa nào được ghi nhận</td></tr></tbody></table></div>" +
+    "<div class='tbl-wrap'><table><thead><tr><th>#SEQ</th><th>THỜI GIAN</th><th>TRẠNG THÁI</th><th>AI TB</th><th>NHIỆT / ẨM</th><th>TỌA ĐỘ GOOGLE MAPS</th></tr></thead><tbody id='tbody'><tr><td colspan='6' style='text-align:center;color:#8fa1bf'>Chưa có gói tin cảnh báo máy cưa nào được ghi nhận</td></tr></tbody></table></div>" +
     "</div>" +
     "<script>" +
+    "var lastMapKey='';" +
     "function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');}" +
     "document.getElementById('clearBtn').addEventListener('click',function(){fetch('/api/clear',{method:'POST'}).then(function(){poll();});});" +
     "function poll(){" +
@@ -215,17 +217,31 @@ app.get("/", (req, res) => {
     "var fl=document.getElementById('aiBar');fl.style.width=Math.max(0,Math.min(100,avg))+'%';fl.style.background=isA?'#ef4444':'#38bdf8';" +
     "if(latObj.dht_valid){document.getElementById('dhtVal').textContent=Number(latObj.temp).toFixed(1)+' °C / '+Number(latObj.hum).toFixed(1)+' %';document.getElementById('dhtSub').textContent='Cảm biến DHT11 hoạt động bình thường';}" +
     "else{document.getElementById('dhtVal').textContent='-- °C / -- %';document.getElementById('dhtSub').textContent='Chưa có dữ liệu hợp lệ từ DHT11';}" +
-    "var mb=document.getElementById('mapBtn');" +
-    "if(latObj.gps_valid){var la=Number(latObj.lat).toFixed(6);var lo=Number(latObj.lng).toFixed(6);document.getElementById('gpsVal').textContent=la+', '+lo;document.getElementById('gpsSub').textContent='Đã khóa vị trí (FIX) • Vệ tinh: '+(latObj.sat||0);mb.href='https://www.google.com/maps?q='+la+','+lo;mb.style.display='inline-flex';}" +
-    "else{document.getElementById('gpsVal').textContent='Chưa định vị (NOFIX)';document.getElementById('gpsSub').textContent='Số vệ tinh: '+(latObj.sat||0);mb.style.display='none';}" +
+    "var mb=document.getElementById('mapBtn');var mf=document.getElementById('mapFrame');var me=document.getElementById('mapEmpty');var mc=document.getElementById('mapCoordTxt');" +
+    "if(latObj.gps_valid){" +
+    "var la=Number(latObj.lat).toFixed(6);var lo=Number(latObj.lng).toFixed(6);" +
+    "var gUrl='https://maps.google.com/?q='+la+','+lo;" +
+    "document.getElementById('gpsVal').textContent=la+', '+lo;" +
+    "document.getElementById('gpsSub').textContent='Đã khóa vị trí (FIX) • Vệ tinh: '+(latObj.sat||0);" +
+    "mb.href=gUrl;mb.style.display='inline-flex';" +
+    "mc.textContent='Tọa độ hiện tại: '+la+', '+lo+' ('+(latObj.sat||0)+' vệ tinh)';" +
+    "me.style.display='none';mf.style.display='block';" +
+    "var mk=Number(latObj.lat).toFixed(5)+','+Number(latObj.lng).toFixed(5);" +
+    "if(mk!==lastMapKey){lastMapKey=mk;mf.src='https://maps.google.com/maps?q='+la+','+lo+'&z=16&output=embed';}" +
+    "}else{" +
+    "document.getElementById('gpsVal').textContent='Chưa định vị (NOFIX)';" +
+    "document.getElementById('gpsSub').textContent='Số vệ tinh: '+(latObj.sat||0);" +
+    "mb.style.display='none';mc.textContent='Chưa có tọa độ FIX';" +
+    "mf.style.display='none';me.style.display='flex';lastMapKey='';" +
+    "}" +
     "document.getElementById('seqVal').textContent='#'+Number(d.alert_count||hist.length||0);" +
     "document.getElementById('seqSub').textContent='Tổng gói 4G đã nhận: #'+Number(latObj.seq||0)+' • Chỉ lưu cảnh báo';" +
     "var tb=document.getElementById('tbody');" +
     "if(!hist.length){tb.innerHTML=\"<tr><td colspan='6' style='text-align:center;color:#8fa1bf'>Chưa có gói tin cảnh báo máy cưa nào được ghi nhận</td></tr>\";}" +
     "else{var rows='';for(var i=0;i<hist.length;i++){var it=hist[i];" +
     "var ds=it.dht_valid?(Number(it.temp).toFixed(1)+'°C / '+Number(it.hum).toFixed(1)+'%'):'--';" +
-    "var gs=it.gps_valid?(Number(it.lat).toFixed(5)+', '+Number(it.lng).toFixed(5)):'NOFIX';" +
-    "rows+='<tr><td>#'+Number(it.seq||0)+'</td><td>'+esc(it.time)+'</td><td class=\"warn\">'+esc(it.status)+'</td><td>'+Number(it.chainsaw_avg||0).toFixed(1)+'%</td><td>'+esc(ds)+'</td><td>'+esc(gs)+'</td></tr>';}" +
+    "var gs=it.gps_valid?('<a href=\"https://maps.google.com/?q='+Number(it.lat).toFixed(6)+','+Number(it.lng).toFixed(6)+'\" target=\"_blank\" rel=\"noopener\" style=\"color:#38bdf8;text-decoration:underline\">'+Number(it.lat).toFixed(5)+', '+Number(it.lng).toFixed(5)+' 📍</a>'):'NOFIX';" +
+    "rows+='<tr><td>#'+Number(it.seq||0)+'</td><td>'+esc(it.time)+'</td><td class=\"warn\">'+esc(it.status)+'</td><td>'+Number(it.chainsaw_avg||0).toFixed(1)+'%</td><td>'+esc(ds)+'</td><td>'+gs+'</td></tr>';}" +
     "tb.innerHTML=rows;}" +
     "document.getElementById('dot').style.background='#10b981';document.getElementById('liveTxt').textContent='Đang đồng bộ trực tiếp';" +
     "})" +
