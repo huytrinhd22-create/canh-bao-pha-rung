@@ -197,7 +197,7 @@ app.get("/", (req, res) => {
     "<body>" +
     "<div class='wrap'>" +
     "<div class='hdr'>" +
-    "<div><div class='title'>🌲 Giám Sát Chống Phá Rừng (Edge AI + 4G)</div><div class='sub'>Trạm nút cảm biến ESP32-S3 • INMP441 • DHT11 • NEO-6M • SIM A7680C</div></div>" +
+    "<div><div class='title'> GIÁM SÁT CẢNH BÁO PHÁ RỪNG </div><div class='sub'>Trạm nút cảm biến ESP32-S3 • INMP441 • DHT11 • NEO-6M • SIM A7680C</div></div>" +
     "<div class='badge' id='topBadge'><span class='dot' id='dot'></span><span id='liveTxt'>Đang kiểm tra kết nối...</span></div>" +
     "</div>" +
     "<div class='banner' id='banner'>" +
@@ -205,7 +205,7 @@ app.get("/", (req, res) => {
     "<div class='dev'><span>Mã thiết bị</span><strong id='devId'>esp32s3-a7680c</strong><span id='hbTxt'>Chưa có nhịp 4G</span></div>" +
     "</div>" +
     "<div class='grid'>" +
-    "<div class='card' id='cardAi'><div class='clbl'>Độ tin cậy máy cưa (TB trượt 5 mẫu)</div><div class='cval' id='aiVal'>0.0%</div><div class='bar'><div class='fill' id='aiBar'></div></div><div class='csub'>Ngưỡng kích hoạt cảnh báo: ≥ 70.0% (tối thiểu 3/5 mẫu)</div></div>" +
+    "<div class='card' id='cardAi'><div class='clbl'>Độ tin cậy máy cưa </div><div class='cval' id='aiVal'>0.0%</div><div class='bar'><div class='fill' id='aiBar'></div></div><div class='csub'>Ngưỡng kích hoạt cảnh báo: ≥ 70.0% (tối thiểu 3/5 mẫu)</div></div>" +
     "<div class='card' id='cardDht'><div class='clbl'>Nhiệt độ & Độ ẩm (DHT11)</div><div class='cval' id='dhtVal'>-- °C / -- %</div><div class='csub' id='dhtSub'>Cập nhật liên tục theo từng gói tin 4G</div></div>" +
     "<div class='card' id='cardGps'><div class='clbl'>Định vị vệ tinh GPS (NEO-6M)</div><div class='cval' id='gpsVal' style='font-size:19px'>Chưa định vị (NOFIX)</div><div class='csub' id='gpsSub'>Số vệ tinh: 0</div><a class='btn' id='mapBtn' href='#' target='_blank' rel='noopener' style='display:none'>📍 Mở Google Maps</a></div>" +
     "<div class='card'><div class='clbl'>Gói tin cảnh báo tiếp nhận</div><div class='cval' id='seqVal'>#0</div><div class='csub' id='seqSub'>Chỉ lưu cảnh báo máy cưa vào lịch sử</div></div>" +
