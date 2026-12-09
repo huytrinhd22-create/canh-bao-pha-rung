@@ -36,11 +36,17 @@ function toFiniteNumber(val, fallback = 0) {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function stripParens(str) {
+  return String(str || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+}
+
 function isChainsawAlertPacket(body, chainsawAvg) {
   if (Boolean(body.alert)) return true;
   if (chainsawAvg >= ALERT_THRESHOLD) return true;
   const st = String(body.status || "").toLowerCase();
   return (
+    st.includes("phát hiện máy cưa") ||
+    st.includes("phat hien may cua") ||
     st.includes("cảnh báo") ||
     st.includes("canh bao") ||
     st.includes("alert") ||
@@ -59,10 +65,15 @@ app.post("/api/update", (req, res) => {
   const isAlert = isChainsawAlertPacket(body, chainsawAvg);
   const nextSeq = Math.max(0, Math.floor(toFiniteNumber(body.seq, latestTelemetry.seq + 1)));
 
+  const rawStatus = typeof body.status === "string" && body.status.trim()
+    ? body.status.trim()
+    : "PHÁT HIỆN MÁY CƯA";
+  const cleanAlertStatus = stripParens(rawStatus) || "PHÁT HIỆN MÁY CƯA";
+
   latestTelemetry = {
     device: typeof body.device === "string" && body.device.trim() ? body.device.trim() : "esp32s3-a7680c",
     status: isAlert
-      ? (typeof body.status === "string" && body.status.trim() ? body.status.trim() : "Cảnh báo phát hiện máy cưa")
+      ? cleanAlertStatus
       : "Môi trường bình thường (đang theo dõi DHT11 & GPS)",
     alert: isAlert,
     chainsaw_avg: chainsawAvg,
@@ -149,7 +160,7 @@ app.get("/", (req, res) => {
     "<head>" +
     "<meta charset='UTF-8' />" +
     "<meta name='viewport' content='width=device-width, initial-scale=1.0' />" +
-    "<title>Giám Sát Chống Phá Rừng (Edge AI + 4G + GPS)</title>" +
+    "<title>Giám Sát Phát Hiện Máy Cưa (Edge AI + 4G + GPS)</title>" +
     "<style>" +
     ":root{--bg:#0b111e;--card:#121b2e;--card2:#172238;--border:#243352;--text:#e6edf7;--muted:#8fa1bf;--ok:#10b981;--warn:#ef4444;--off:#f59e0b;--accent:#38bdf8}" +
     "*{box-sizing:border-box;margin:0;padding:0}" +
@@ -197,7 +208,7 @@ app.get("/", (req, res) => {
     "<body>" +
     "<div class='wrap'>" +
     "<div class='hdr'>" +
-    "<div><div class='title'> GIÁM SÁT CẢNH BÁO PHÁ RỪNG </div><div class='sub'>Trạm nút cảm biến ESP32-S3 • INMP441 • DHT11 • NEO-6M • SIM A7680C</div></div>" +
+    "<div><div class='title'> GIÁM SÁT PHÁT HIỆN MÁY CƯA </div><div class='sub'>Trạm nút cảm biến ESP32-S3 • INMP441 • DHT11 • NEO-6M • SIM A7680C</div></div>" +
     "<div class='badge' id='topBadge'><span class='dot' id='dot'></span><span id='liveTxt'>Đang kiểm tra kết nối...</span></div>" +
     "</div>" +
     "<div class='banner' id='banner'>" +
@@ -205,22 +216,23 @@ app.get("/", (req, res) => {
     "<div class='dev'><span>Mã thiết bị</span><strong id='devId'>esp32s3-a7680c</strong><span id='hbTxt'>Chưa có nhịp 4G</span></div>" +
     "</div>" +
     "<div class='grid'>" +
-    "<div class='card' id='cardAi'><div class='clbl'>Độ tin cậy máy cưa </div><div class='cval' id='aiVal'>0.0%</div><div class='bar'><div class='fill' id='aiBar'></div></div><div class='csub'>Ngưỡng kích hoạt cảnh báo: ≥ 70.0% (tối thiểu 3/5 mẫu)</div></div>" +
+    "<div class='card' id='cardAi'><div class='clbl'>Độ tin cậy máy cưa </div><div class='cval' id='aiVal'>0.0%</div><div class='bar'><div class='fill' id='aiBar'></div></div><div class='csub'>Ngưỡng phát hiện máy cưa: ≥ 70.0% (tối thiểu 3/5 mẫu)</div></div>" +
     "<div class='card' id='cardDht'><div class='clbl'>Nhiệt độ & Độ ẩm (DHT11)</div><div class='cval' id='dhtVal'>-- °C / -- %</div><div class='csub' id='dhtSub'>Cập nhật liên tục theo từng gói tin 4G</div></div>" +
     "<div class='card' id='cardGps'><div class='clbl'>Định vị vệ tinh GPS (NEO-6M)</div><div class='cval' id='gpsVal' style='font-size:19px'>Chưa định vị (NOFIX)</div><div class='csub' id='gpsSub'>Số vệ tinh: 0</div><a class='btn' id='mapBtn' href='#' target='_blank' rel='noopener' style='display:none'>📍 Mở Google Maps</a></div>" +
-    "<div class='card'><div class='clbl'>Gói tin cảnh báo tiếp nhận</div><div class='cval' id='seqVal'>#0</div><div class='csub' id='seqSub'>Chỉ lưu cảnh báo máy cưa vào lịch sử</div></div>" +
+    "<div class='card'><div class='clbl'>Gói tin phát hiện máy cưa</div><div class='cval' id='seqVal'>#0</div><div class='csub' id='seqSub'>Chỉ lưu gói tin phát hiện máy cưa</div></div>" +
     "</div>" +
     "<div class='map-box'>" +
     "<div class='map-hdr'><h3>📍 Bản đồ vị trí trạm giám sát (Google Maps)</h3><span class='csub' id='mapCoordTxt'>Chưa có tọa độ FIX</span></div>" +
     "<div class='map-empty' id='mapEmpty'>Đang chờ tín hiệu GPS khóa vị trí (FIX) để hiển thị bản đồ trực tiếp...</div>" +
     "<iframe class='map-frame' id='mapFrame' loading='lazy' referrerpolicy='no-referrer-when-downgrade'></iframe>" +
     "</div>" +
-    "<div class='h-hdr'><h3>Lịch sử cảnh báo máy cưa qua 4G</h3><button class='btn' id='clearBtn' type='button'>Xóa lịch sử</button></div>" +
-    "<div class='tbl-wrap'><table><thead><tr><th>#SEQ</th><th>THỜI GIAN</th><th>TRẠNG THÁI</th><th>AI TB</th><th>NHIỆT / ẨM</th><th>TỌA ĐỘ GOOGLE MAPS</th></tr></thead><tbody id='tbody'><tr><td colspan='6' style='text-align:center;color:#8fa1bf'>Chưa có gói tin cảnh báo máy cưa nào được ghi nhận</td></tr></tbody></table></div>" +
+    "<div class='h-hdr'><h3>Lịch sử phát hiện máy cưa qua 4G</h3><button class='btn' id='clearBtn' type='button'>Xóa lịch sử</button></div>" +
+    "<div class='tbl-wrap'><table><thead><tr><th>#SEQ</th><th>THỜI GIAN</th><th>TRẠNG THÁI</th><th>AI TB</th><th>NHIỆT / ẨM</th><th>TỌA ĐỘ GOOGLE MAPS</th></tr></thead><tbody id='tbody'><tr><td colspan='6' style='text-align:center;color:#8fa1bf'>Chưa có gói tin phát hiện máy cưa nào được ghi nhận</td></tr></tbody></table></div>" +
     "</div>" +
     "<script>" +
     "var lastMapKey='';" +
     "function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');}" +
+    "function cleanStatus(s){return String(s==null?'':s).replace(/\\s*\\([^)]*\\)\\s*$/,'').trim();}" +
     "function fmtAgo(ms){if(ms==null||isNaN(ms))return'chưa từng gửi';var s=Math.floor(ms/1000);if(s<60)return s+' giây trước';var m=Math.floor(s/60);var r=s%60;return m+' phút '+r+' giây trước';}" +
     "document.getElementById('clearBtn').addEventListener('click',function(){fetch('/api/clear',{method:'POST'}).then(function(){poll();});});" +
     "function setCardsStale(stale){" +
@@ -245,8 +257,9 @@ app.get("/", (req, res) => {
     "}else{" +
     "tb.className='badge';dt.style.background='#10b981';lt.textContent='ESP32-S3 đang kết nối ('+Math.floor((agoMs||0)/1000)+'s)';" +
     "on.style.display='none';hb.textContent='Tín hiệu gần nhất: '+fmtAgo(agoMs);setCardsStale(false);" +
-    "if(isA){bn.className='banner alert';tg.textContent='⚠️ CẢNH BÁO PHÁ RỪNG';}else{bn.className='banner';tg.textContent='MÔI TRƯỜNG BÌNH THƯỜNG';}" +
-    "document.getElementById('stTxt').textContent=latObj.status||'Đang giám sát...';" +
+    "if(isA){bn.className='banner alert';tg.textContent='⚠️ PHÁT HIỆN MÁY CƯA';}else{bn.className='banner';tg.textContent='MÔI TRƯỜNG BÌNH THƯỜNG';}" +
+    "var curSt=cleanStatus(latObj.status)||'Đang giám sát...';" +
+    "document.getElementById('stTxt').textContent=curSt;" +
     "}" +
     "document.getElementById('updTxt').textContent='Gói tin cuối lúc: '+(latObj.updated_at_vi||'Chưa có dữ liệu')+' (Gói #'+Number(latObj.seq||0)+')';" +
     "document.getElementById('devId').textContent=latObj.device||'esp32s3-a7680c';" +
@@ -273,13 +286,14 @@ app.get("/", (req, res) => {
     "mf.style.display='none';me.style.display='flex';lastMapKey='';" +
     "}" +
     "document.getElementById('seqVal').textContent='#'+Number(d.alert_count||hist.length||0);" +
-    "document.getElementById('seqSub').textContent='Tổng gói 4G đã nhận: #'+Number(latObj.seq||0)+' • Chỉ lưu cảnh báo';" +
+    "document.getElementById('seqSub').textContent='Tổng gói 4G đã nhận: #'+Number(latObj.seq||0)+' • Chỉ lưu phát hiện máy cưa';" +
     "var tb=document.getElementById('tbody');" +
-    "if(!hist.length){tb.innerHTML=\"<tr><td colspan='6' style='text-align:center;color:#8fa1bf'>Chưa có gói tin cảnh báo máy cưa nào được ghi nhận</td></tr>\";}" +
+    "if(!hist.length){tb.innerHTML=\"<tr><td colspan='6' style='text-align:center;color:#8fa1bf'>Chưa có gói tin phát hiện máy cưa nào được ghi nhận</td></tr>\";}" +
     "else{var rows='';for(var i=0;i<hist.length;i++){var it=hist[i];" +
     "var ds=it.dht_valid?(Number(it.temp).toFixed(1)+'°C / '+Number(it.hum).toFixed(1)+'%'):'--';" +
     "var gs=it.gps_valid?('<a href=\"https://maps.google.com/?q='+Number(it.lat).toFixed(6)+','+Number(it.lng).toFixed(6)+'\" target=\"_blank\" rel=\"noopener\" style=\"color:#38bdf8;text-decoration:underline\">'+Number(it.lat).toFixed(5)+', '+Number(it.lng).toFixed(5)+' 📍</a>'):'NOFIX';" +
-    "rows+='<tr><td>#'+Number(it.seq||0)+'</td><td>'+esc(it.time)+'</td><td class=\"warn\">'+esc(it.status)+'</td><td>'+Number(it.chainsaw_avg||0).toFixed(1)+'%</td><td>'+esc(ds)+'</td><td>'+gs+'</td></tr>';}" +
+    "var rowSt=cleanStatus(it.status)||'PHÁT HIỆN MÁY CƯA';" +
+    "rows+='<tr><td>#'+Number(it.seq||0)+'</td><td>'+esc(it.time)+'</td><td class=\"warn\">'+esc(rowSt)+'</td><td>'+Number(it.chainsaw_avg||0).toFixed(1)+'%</td><td>'+esc(ds)+'</td><td>'+gs+'</td></tr>';}" +
     "tb.innerHTML=rows;}" +
     "})" +
     ".catch(function(){var tb=document.getElementById('topBadge');tb.className='badge offline';document.getElementById('dot').style.background='#ef4444';document.getElementById('liveTxt').textContent='Mất kết nối tới máy chủ Web';});" +
